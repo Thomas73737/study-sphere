@@ -4,9 +4,10 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Play, Pause, RotateCcw, Coffee, Zap } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { PageSkeleton } from "@/components/loading-skeleton";
 import type { Task, PomodoroSession } from "@shared/schema";
 
 type TimerState = "idle" | "work" | "break";
@@ -109,20 +110,16 @@ export default function PomodoroPage() {
   const strokeDashoffset = circumference - (progress / 100) * circumference;
 
   if (isLoading) {
-    return (
-      <div className="p-6 space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-96 max-w-xl mx-auto" />
-      </div>
-    );
+    return <PageSkeleton layout="list" count={1} itemHeight="h-96" />;
   }
 
   return (
     <div className="p-6 space-y-6 max-w-3xl mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold" data-testid="text-pomodoro-title">Pomodoro Timer</h1>
-        <p className="text-muted-foreground mt-1">Stay focused with timed study sessions.</p>
-      </div>
+      <PageHeader
+        title="Pomodoro Timer"
+        subtitle="Stay focused with timed study sessions."
+        data-testid="text-pomodoro-title"
+      />
 
       <Card className="overflow-visible" data-testid="card-pomodoro-timer">
         <CardContent className="p-8 flex flex-col items-center">

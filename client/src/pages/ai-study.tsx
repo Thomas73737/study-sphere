@@ -4,9 +4,13 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Brain, Sparkles, BookOpen, Target, Clock, X, RefreshCw, Lightbulb } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
+import { PriorityBadge } from "@/components/priority-badge";
+import { PageSkeleton } from "@/components/loading-skeleton";
+import { formatShortDate } from "@/lib/format";
 import type { StudyRecommendation } from "@shared/schema";
 
 const typeIcons: Record<string, typeof Brain> = {
@@ -57,50 +61,38 @@ export default function AIStudyPage() {
   const activeRecs = recommendations?.filter((r) => !r.dismissed) || [];
 
   if (isLoading) {
-    return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-40" />
-          ))}
-        </div>
-      </div>
-    );
+    return <PageSkeleton layout="grid" count={4} columns="grid-cols-1 md:grid-cols-2" itemHeight="h-40" />;
   }
 
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-ai-title">AI Study Recommendations</h1>
-          <p className="text-muted-foreground mt-1">Personalized tips powered by AI to boost your learning.</p>
-        </div>
-        <Button
-          onClick={() => generateMutation.mutate()}
-          disabled={generating || generateMutation.isPending}
-          className="gap-2"
-          data-testid="button-generate-recommendations"
-        >
-          {generating ? (
-            <RefreshCw className="w-4 h-4 animate-spin" />
-          ) : (
-            <Sparkles className="w-4 h-4" />
-          )}
-          {generating ? "Generating..." : "Generate New"}
-        </Button>
-      </div>
+      <PageHeader
+        title="AI Study Recommendations"
+        subtitle="Personalized tips powered by AI to boost your learning."
+        data-testid="text-ai-title"
+        action={
+          <Button
+            onClick={() => generateMutation.mutate()}
+            disabled={generating || generateMutation.isPending}
+            className="gap-2"
+            data-testid="button-generate-recommendations"
+          >
+            {generating ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            {generating ? "Generating..." : "Generate New"}
+          </Button>
+        }
+      />
 
       {activeRecs.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-              <Brain className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="text-lg font-semibold mb-2">No recommendations yet</h3>
-            <p className="text-muted-foreground text-sm text-center max-w-sm mb-6">
-              Click "Generate New" to get personalized AI study recommendations based on your tasks and progress.
-            </p>
+        <EmptyState
+          icon={Brain}
+          title="No recommendations yet"
+          description='Click "Generate New" to get personalized AI study recommendations based on your tasks and progress.'
+          action={
             <Button
               onClick={() => generateMutation.mutate()}
               disabled={generating}
@@ -110,8 +102,8 @@ export default function AIStudyPage() {
               <Sparkles className="w-4 h-4" />
               Generate Recommendations
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {activeRecs.map((rec) => {
@@ -143,11 +135,9 @@ export default function AIStudyPage() {
                   </div>
                   <p className="text-sm text-muted-foreground leading-relaxed">{rec.description}</p>
                   <div className="flex items-center gap-2 mt-3">
-                    <Badge variant={rec.priority === "high" ? "destructive" : rec.priority === "medium" ? "secondary" : "outline"}>
-                      {rec.priority} priority
-                    </Badge>
+                    <PriorityBadge priority={rec.priority} showLabel />
                     <span className="text-xs text-muted-foreground">
-                      {new Date(rec.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      {formatShortDate(rec.createdAt)}
                     </span>
                   </div>
                 </CardContent>

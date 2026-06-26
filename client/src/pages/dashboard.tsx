@@ -1,11 +1,15 @@
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { CheckSquare, Timer, Brain, TrendingUp, Calendar, Target } from "lucide-react";
+import { CheckSquare, Timer, TrendingUp, Calendar, Target } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
+import { StatCard } from "@/components/stat-card";
+import { PieChartWithLegend } from "@/components/pie-chart-with-legend";
+import { PriorityBadge } from "@/components/priority-badge";
+import { PageSkeleton } from "@/components/loading-skeleton";
+import { formatShortDate } from "@/lib/format";
+import { chartTooltipStyle } from "@/lib/chart-styles";
 import type { Task, PomodoroSession } from "@shared/schema";
 
 export default function DashboardPage() {
@@ -58,20 +62,7 @@ export default function DashboardPage() {
   ];
 
   if (isLoading) {
-    return (
-      <div className="p-6 space-y-6">
-        <Skeleton className="h-8 w-64" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Skeleton className="h-72" />
-          <Skeleton className="h-72" />
-        </div>
-      </div>
-    );
+    return <PageSkeleton layout="grid" count={4} itemHeight="h-32" />;
   }
 
   return (
@@ -84,68 +75,42 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card data-testid="card-total-tasks">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Tasks</p>
-                <p className="text-2xl font-bold mt-1">{totalTasks}</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10">
-                <CheckSquare className="w-5 h-5 text-primary" />
-              </div>
-            </div>
+        <StatCard
+          label="Total Tasks"
+          value={totalTasks}
+          icon={CheckSquare}
+          data-testid="card-total-tasks"
+          footer={
             <div className="mt-3">
               <Progress value={completionRate} className="h-1.5" />
               <p className="text-xs text-muted-foreground mt-1.5">{completionRate}% completed</p>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card data-testid="card-study-time">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Study Time</p>
-                <p className="text-2xl font-bold mt-1">{Math.floor(totalStudyMinutes / 60)}h {totalStudyMinutes % 60}m</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-chart-2/10">
-                <Timer className="w-5 h-5 text-chart-2" />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-3">{totalSessions} sessions completed</p>
-          </CardContent>
-        </Card>
-
-        <Card data-testid="card-completion-rate">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Completion Rate</p>
-                <p className="text-2xl font-bold mt-1">{completionRate}%</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-chart-4/10">
-                <TrendingUp className="w-5 h-5 text-chart-4" />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-3">{completedTasks} of {totalTasks} tasks done</p>
-          </CardContent>
-        </Card>
-
-        <Card data-testid="card-focus-score">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Active Tasks</p>
-                <p className="text-2xl font-bold mt-1">{inProgressTasks + pendingTasks}</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-chart-5/10">
-                <Target className="w-5 h-5 text-chart-5" />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-3">{inProgressTasks} in progress</p>
-          </CardContent>
-        </Card>
+          }
+        />
+        <StatCard
+          label="Study Time"
+          value={<>{Math.floor(totalStudyMinutes / 60)}h {totalStudyMinutes % 60}m</>}
+          icon={Timer}
+          iconColorClass="bg-chart-2/10 text-chart-2"
+          data-testid="card-study-time"
+          footer={<p className="text-xs text-muted-foreground mt-3">{totalSessions} sessions completed</p>}
+        />
+        <StatCard
+          label="Completion Rate"
+          value={<>{completionRate}%</>}
+          icon={TrendingUp}
+          iconColorClass="bg-chart-4/10 text-chart-4"
+          data-testid="card-completion-rate"
+          footer={<p className="text-xs text-muted-foreground mt-3">{completedTasks} of {totalTasks} tasks done</p>}
+        />
+        <StatCard
+          label="Active Tasks"
+          value={inProgressTasks + pendingTasks}
+          icon={Target}
+          iconColorClass="bg-chart-5/10 text-chart-5"
+          data-testid="card-focus-score"
+          footer={<p className="text-xs text-muted-foreground mt-3">{inProgressTasks} in progress</p>}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -159,14 +124,7 @@ export default function DashboardPage() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="day" className="text-xs" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <YAxis className="text-xs" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "6px",
-                    color: "hsl(var(--foreground))",
-                  }}
-                />
+                <Tooltip contentStyle={chartTooltipStyle} />
                 <Area type="monotone" dataKey="minutes" stroke="hsl(var(--chart-1))" fill="hsl(var(--chart-1))" fillOpacity={0.15} name="Study (min)" />
                 <Area type="monotone" dataKey="tasks" stroke="hsl(var(--chart-2))" fill="hsl(var(--chart-2))" fillOpacity={0.15} name="Tasks Done" />
               </AreaChart>
@@ -179,40 +137,7 @@ export default function DashboardPage() {
             <CardTitle className="text-base">Task Distribution</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            {statusData.length > 0 ? (
-              <div className="flex items-center gap-6">
-                <ResponsiveContainer width={160} height={160}>
-                  <PieChart>
-                    <Pie
-                      data={statusData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={45}
-                      outerRadius={70}
-                      paddingAngle={3}
-                      dataKey="value"
-                    >
-                      {statusData.map((entry, i) => (
-                        <Cell key={i} fill={entry.color} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="space-y-3">
-                  {statusData.map((item) => (
-                    <div key={item.name} className="flex items-center gap-2">
-                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                      <span className="text-sm">{item.name}</span>
-                      <span className="text-sm font-semibold ml-auto">{item.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
-                No tasks yet. Create your first task!
-              </div>
-            )}
+            <PieChartWithLegend data={statusData} emptyMessage="No tasks yet. Create your first task!" />
           </CardContent>
         </Card>
       </div>
@@ -228,14 +153,7 @@ export default function DashboardPage() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="name" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "6px",
-                    color: "hsl(var(--foreground))",
-                  }}
-                />
+                <Tooltip contentStyle={chartTooltipStyle} />
                 <Bar dataKey="count" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} name="Tasks" />
               </BarChart>
             </ResponsiveContainer>
@@ -257,12 +175,10 @@ export default function DashboardPage() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{task.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {task.dueDate ? new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "No date"}
+                        {task.dueDate ? formatShortDate(task.dueDate) : "No date"}
                       </p>
                     </div>
-                    <Badge variant={task.priority === "high" ? "destructive" : task.priority === "medium" ? "secondary" : "outline"}>
-                      {task.priority}
-                    </Badge>
+                    <PriorityBadge priority={task.priority} />
                   </div>
                 ))}
               </div>

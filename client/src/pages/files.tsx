@@ -3,16 +3,13 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Upload, FileText, File, Trash2, Download, Image } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
+import { PageSkeleton } from "@/components/loading-skeleton";
+import { formatFileSize, formatShortDate } from "@/lib/format";
 import type { FileUpload } from "@shared/schema";
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function getFileIcon(mimeType: string) {
   if (mimeType.startsWith("image/")) return <Image className="w-5 h-5 text-chart-5" />;
@@ -74,56 +71,46 @@ export default function FilesPage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-24" />
-          ))}
-        </div>
-      </div>
-    );
+    return <PageSkeleton layout="grid" count={6} columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" itemHeight="h-24" />;
   }
 
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-files-title">Files & Notes</h1>
-          <p className="text-muted-foreground mt-1">{files?.length || 0} files uploaded</p>
-        </div>
-        <Button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="gap-2" data-testid="button-upload-file">
-          <Upload className="w-4 h-4" />
-          {uploading ? "Uploading..." : "Upload File"}
-        </Button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          multiple
-          accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.gif,.md"
-          onChange={handleFileSelect}
-          data-testid="input-file-upload"
-        />
-      </div>
+      <PageHeader
+        title="Files & Notes"
+        subtitle={`${files?.length || 0} files uploaded`}
+        data-testid="text-files-title"
+        action={
+          <>
+            <Button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="gap-2" data-testid="button-upload-file">
+              <Upload className="w-4 h-4" />
+              {uploading ? "Uploading..." : "Upload File"}
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              multiple
+              accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.gif,.md"
+              onChange={handleFileSelect}
+              data-testid="input-file-upload"
+            />
+          </>
+        }
+      />
 
       {(!files || files.length === 0) ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-              <FileText className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="text-lg font-semibold mb-2">No files yet</h3>
-            <p className="text-muted-foreground text-sm text-center max-w-sm mb-6">
-              Upload your study notes, PDFs, and other materials to keep them organized.
-            </p>
+        <EmptyState
+          icon={FileText}
+          title="No files yet"
+          description="Upload your study notes, PDFs, and other materials to keep them organized."
+          action={
             <Button onClick={() => fileInputRef.current?.click()} className="gap-2" data-testid="button-upload-first">
               <Upload className="w-4 h-4" />
               Upload Your First File
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {files.map((file) => (
@@ -136,7 +123,7 @@ export default function FilesPage() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{file.originalName}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {formatFileSize(file.size)} &middot; {new Date(file.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      {formatFileSize(file.size)} &middot; {formatShortDate(file.createdAt)}
                     </p>
                   </div>
                 </div>

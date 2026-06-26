@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { getUserId, parseIdParam, validateBody, requireAdmin } from "./middleware";
 import { db } from "./db";
 import { users } from "@shared/models/auth";
 import { tasks, pomodoroSessions, userProfiles, insertTaskSchema, insertPomodoroSchema } from "@shared/schema";
@@ -90,7 +91,7 @@ export async function registerRoutes(
 
   app.get("/api/profile", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
       let profile = await storage.getProfile(userId);
       if (!profile) {
         profile = await storage.upsertProfile({ userId, role: "student" });
@@ -104,7 +105,7 @@ export async function registerRoutes(
 
   app.get("/api/tasks", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
       const userTasks = await storage.getTasks(userId);
       res.json(userTasks);
     } catch (error) {
@@ -112,14 +113,10 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/tasks", isAuthenticated, async (req: any, res) => {
+  app.post("/api/tasks", isAuthenticated, validateBody(taskCreateSchema), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const parsed = taskCreateSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: "Invalid task data", errors: parsed.error.flatten() });
-      }
-      const data = parsed.data;
+      const userId = getUserId(req);
+      const data = req.validatedBody;
       const task = await storage.createTask({
         userId,
         title: data.title,
@@ -136,21 +133,16 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/tasks/:id", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/tasks/:id", isAuthenticated, parseIdParam(), validateBody(taskUpdateSchema), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid task ID" });
+      const userId = getUserId(req);
+      const id = req.parsedId;
 
       const existing = await storage.getTask(id);
       if (!existing) return res.status(404).json({ message: "Task not found" });
       if (existing.userId !== userId) return res.status(403).json({ message: "Access denied" });
 
-      const parsed = taskUpdateSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: "Invalid task data", errors: parsed.error.flatten() });
-      }
-      const data = parsed.data;
+      const data = req.validatedBody;
       const updateData: any = { ...data };
       if (data.dueDate !== undefined) {
         updateData.dueDate = data.dueDate ? new Date(data.dueDate) : null;
@@ -162,11 +154,10 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/tasks/:id", isAuthenticated, async (req: any, res) => {
+  app.delete("/api/tasks/:id", isAuthenticated, parseIdParam(), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid task ID" });
+      const userId = getUserId(req);
+      const id = req.parsedId;
 
       const existing = await storage.getTask(id);
       if (!existing) return res.status(404).json({ message: "Task not found" });
@@ -181,7 +172,7 @@ export async function registerRoutes(
 
   app.get("/api/pomodoro", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
       const sessions = await storage.getPomodoroSessions(userId);
       res.json(sessions);
     } catch (error) {
@@ -189,20 +180,17 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/pomodoro", isAuthenticated, async (req: any, res) => {
+  app.post("/api/pomodoro", isAuthenticated, validateBody(pomodoroCreateSchema), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const parsed = pomodoroCreateSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: "Invalid session data", errors: parsed.error.flatten() });
-      }
-      if (parsed.data.taskId) {
-        const task = await storage.getTask(parsed.data.taskId);
+      const userId = getUserId(req);
+      const data = req.validatedBody;
+      if (data.taskId) {
+        const task = await storage.getTask(data.taskId);
         if (!task || task.userId !== userId) {
           return res.status(403).json({ message: "Task not found or access denied" });
         }
       }
-      const session = await storage.createPomodoroSession({ ...parsed.data, userId });
+      const session = await storage.createPomodoroSession({ ...data, userId });
       res.status(201).json(session);
     } catch (error) {
       res.status(500).json({ message: "Failed to create session" });
@@ -211,7 +199,7 @@ export async function registerRoutes(
 
   app.get("/api/recommendations", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
       const recs = await storage.getRecommendations(userId);
       res.json(recs);
     } catch (error) {
@@ -221,7 +209,7 @@ export async function registerRoutes(
 
   app.post("/api/recommendations/generate", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
 
       if (!process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
         return res.status(503).json({ message: "AI service is not configured" });
@@ -288,11 +276,10 @@ Respond ONLY with the JSON array, no markdown.`;
     }
   });
 
-  app.patch("/api/recommendations/:id/dismiss", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/recommendations/:id/dismiss", isAuthenticated, parseIdParam(), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = getUserId(req);
+      const id = req.parsedId;
 
       const recs = await storage.getRecommendations(userId);
       const rec = recs.find(r => r.id === id);
@@ -307,7 +294,7 @@ Respond ONLY with the JSON array, no markdown.`;
 
   app.get("/api/files", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
       const files = await storage.getFiles(userId);
       res.json(files);
     } catch (error) {
@@ -318,7 +305,7 @@ Respond ONLY with the JSON array, no markdown.`;
   app.post("/api/files/upload", isAuthenticated, upload.single("file"), async (req: any, res) => {
     try {
       if (!req.file) return res.status(400).json({ message: "No file provided" });
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
 
       let taskId: number | null = null;
       if (req.body.taskId) {
@@ -347,11 +334,10 @@ Respond ONLY with the JSON array, no markdown.`;
     }
   });
 
-  app.get("/api/files/:id/download", isAuthenticated, async (req: any, res) => {
+  app.get("/api/files/:id/download", isAuthenticated, parseIdParam(), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = getUserId(req);
+      const id = req.parsedId;
 
       const file = await storage.getFile(id);
       if (!file) return res.status(404).json({ message: "File not found" });
@@ -367,11 +353,10 @@ Respond ONLY with the JSON array, no markdown.`;
     }
   });
 
-  app.delete("/api/files/:id", isAuthenticated, async (req: any, res) => {
+  app.delete("/api/files/:id", isAuthenticated, parseIdParam(), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = getUserId(req);
+      const id = req.parsedId;
 
       const file = await storage.getFile(id);
       if (!file) return res.status(404).json({ message: "File not found" });
@@ -388,7 +373,7 @@ Respond ONLY with the JSON array, no markdown.`;
 
   app.get("/api/notifications", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
       const notifs = await storage.getNotifications(userId);
       res.json(notifs);
     } catch (error) {
@@ -396,11 +381,10 @@ Respond ONLY with the JSON array, no markdown.`;
     }
   });
 
-  app.patch("/api/notifications/:id/read", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/notifications/:id/read", isAuthenticated, parseIdParam(), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = getUserId(req);
+      const id = req.parsedId;
 
       const notifs = await storage.getNotifications(userId);
       const notif = notifs.find(n => n.id === id);
@@ -415,7 +399,7 @@ Respond ONLY with the JSON array, no markdown.`;
 
   app.patch("/api/notifications/read-all", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = getUserId(req);
       await storage.markAllNotificationsRead(userId);
       res.json({ success: true });
     } catch (error) {
@@ -423,12 +407,8 @@ Respond ONLY with the JSON array, no markdown.`;
     }
   });
 
-  app.get("/api/admin/stats", isAuthenticated, async (req: any, res) => {
+  app.get("/api/admin/stats", isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const profile = await storage.getProfile(userId);
-      if (profile?.role !== "admin") return res.status(403).json({ message: "Access denied" });
-
       const allUsers = await db.select().from(users);
       const allTasks = await storage.getAllTasks();
       const allSessions = await storage.getAllPomodoroSessions();
@@ -455,12 +435,8 @@ Respond ONLY with the JSON array, no markdown.`;
     }
   });
 
-  app.get("/api/admin/users", isAuthenticated, async (req: any, res) => {
+  app.get("/api/admin/users", isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const profile = await storage.getProfile(userId);
-      if (profile?.role !== "admin") return res.status(403).json({ message: "Access denied" });
-
       const allUsers = await db.select().from(users);
       const allProfiles = await storage.getAllProfiles();
 
@@ -475,19 +451,10 @@ Respond ONLY with the JSON array, no markdown.`;
     }
   });
 
-  app.patch("/api/admin/users/:userId/role", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/admin/users/:userId/role", isAuthenticated, requireAdmin, validateBody(roleUpdateSchema), async (req: any, res) => {
     try {
-      const adminId = req.user.claims.sub;
-      const adminProfile = await storage.getProfile(adminId);
-      if (adminProfile?.role !== "admin") return res.status(403).json({ message: "Access denied" });
-
-      const parsed = roleUpdateSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: "Invalid role data" });
-      }
-
       const { userId } = req.params;
-      const { role } = parsed.data;
+      const { role } = req.validatedBody;
 
       let profile = await storage.getProfile(userId);
       if (!profile) {
