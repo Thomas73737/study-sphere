@@ -49,7 +49,8 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        const body = JSON.stringify(capturedJsonResponse);
+        logLine += ` :: ${body.substring(0, 200)}`;
       }
 
       log(logLine);
@@ -72,7 +73,10 @@ app.use((req, res, next) => {
       return next(err);
     }
 
-    return res.status(status).json({ message });
+    const safeMessage = process.env.NODE_ENV === "production"
+      ? "Internal Server Error"
+      : message;
+    return res.status(status).json({ message: safeMessage });
   });
 
   // importantly only setup vite in development and after

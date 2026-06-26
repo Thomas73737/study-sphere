@@ -357,9 +357,11 @@ Respond ONLY with the JSON array, no markdown.`;
       if (!file) return res.status(404).json({ message: "File not found" });
       if (file.userId !== userId) return res.status(403).json({ message: "Access denied" });
 
-      const filePath = path.join(uploadDir, file.filename);
+      const filePath = path.resolve(uploadDir, path.basename(file.filename));
+      if (!filePath.startsWith(uploadDir)) return res.status(403).json({ message: "Access denied" });
       if (!fs.existsSync(filePath)) return res.status(404).json({ message: "File not found on disk" });
-      res.setHeader("Content-Disposition", `attachment; filename="${file.originalName}"`);
+      const safeName = file.originalName.replace(/[^\w.\-() ]/g, "_");
+      res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
       res.setHeader("Content-Type", file.mimeType);
       res.sendFile(filePath);
     } catch (error) {
@@ -377,8 +379,8 @@ Respond ONLY with the JSON array, no markdown.`;
       if (!file) return res.status(404).json({ message: "File not found" });
       if (file.userId !== userId) return res.status(403).json({ message: "Access denied" });
 
-      const filePath = path.join(uploadDir, file.filename);
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      const filePath = path.resolve(uploadDir, path.basename(file.filename));
+      if (filePath.startsWith(uploadDir) && fs.existsSync(filePath)) fs.unlinkSync(filePath);
       await storage.deleteFile(id);
       res.status(204).send();
     } catch (error) {
