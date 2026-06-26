@@ -3,12 +3,15 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, Users, CheckSquare, Timer, BarChart3 } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { StatCard } from "@/components/stat-card";
+import { PieChartWithLegend } from "@/components/pie-chart-with-legend";
+import { PageSkeleton } from "@/components/loading-skeleton";
+import { chartTooltipStyle } from "@/lib/chart-styles";
 import type { User } from "@shared/models/auth";
 
 interface AdminStats {
@@ -46,17 +49,7 @@ export default function AdminPage() {
   const isLoading = statsLoading || usersLoading;
 
   if (isLoading) {
-    return (
-      <div className="p-6 space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <Skeleton className="h-72" />
-      </div>
-    );
+    return <PageSkeleton layout="grid" count={4} />;
   }
 
   const taskDistribution = [
@@ -77,58 +70,10 @@ export default function AdminPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card data-testid="card-admin-users">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Users</p>
-                <p className="text-2xl font-bold mt-1">{stats?.totalUsers || 0}</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10">
-                <Users className="w-5 h-5 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card data-testid="card-admin-tasks">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Tasks</p>
-                <p className="text-2xl font-bold mt-1">{stats?.totalTasks || 0}</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-chart-2/10">
-                <CheckSquare className="w-5 h-5 text-chart-2" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card data-testid="card-admin-sessions">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Study Sessions</p>
-                <p className="text-2xl font-bold mt-1">{stats?.totalSessions || 0}</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-chart-4/10">
-                <Timer className="w-5 h-5 text-chart-4" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card data-testid="card-admin-study-time">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Study Time</p>
-                <p className="text-2xl font-bold mt-1">{Math.floor((stats?.totalStudyMinutes || 0) / 60)}h</p>
-              </div>
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-chart-5/10">
-                <BarChart3 className="w-5 h-5 text-chart-5" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard label="Total Users" value={stats?.totalUsers || 0} icon={Users} data-testid="card-admin-users" />
+        <StatCard label="Total Tasks" value={stats?.totalTasks || 0} icon={CheckSquare} iconColorClass="bg-chart-2/10 text-chart-2" data-testid="card-admin-tasks" />
+        <StatCard label="Study Sessions" value={stats?.totalSessions || 0} icon={Timer} iconColorClass="bg-chart-4/10 text-chart-4" data-testid="card-admin-sessions" />
+        <StatCard label="Total Study Time" value={<>{Math.floor((stats?.totalStudyMinutes || 0) / 60)}h</>} icon={BarChart3} iconColorClass="bg-chart-5/10 text-chart-5" data-testid="card-admin-study-time" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -137,30 +82,7 @@ export default function AdminPage() {
             <CardTitle className="text-base">Task Completion</CardTitle>
           </CardHeader>
           <CardContent>
-            {taskDistribution.length > 0 ? (
-              <div className="flex items-center gap-6">
-                <ResponsiveContainer width={160} height={160}>
-                  <PieChart>
-                    <Pie data={taskDistribution} cx="50%" cy="50%" innerRadius={45} outerRadius={70} paddingAngle={3} dataKey="value">
-                      {taskDistribution.map((entry, i) => (
-                        <Cell key={i} fill={entry.color} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="space-y-3">
-                  {taskDistribution.map((item) => (
-                    <div key={item.name} className="flex items-center gap-2">
-                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                      <span className="text-sm">{item.name}</span>
-                      <span className="text-sm font-semibold ml-auto">{item.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">No data</div>
-            )}
+            <PieChartWithLegend data={taskDistribution} />
           </CardContent>
         </Card>
 
@@ -175,7 +97,7 @@ export default function AdminPage() {
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                   <XAxis dataKey="email" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
                   <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} allowDecimals={false} />
-                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", color: "hsl(var(--foreground))" }} />
+                  <Tooltip contentStyle={chartTooltipStyle} />
                   <Bar dataKey="taskCount" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} name="Tasks" />
                   <Bar dataKey="sessionCount" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} name="Sessions" />
                 </BarChart>

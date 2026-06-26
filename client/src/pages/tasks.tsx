@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -15,6 +14,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { PageHeader } from "@/components/page-header";
+import { PriorityBadge } from "@/components/priority-badge";
+import { PageSkeleton } from "@/components/loading-skeleton";
+import { formatShortDate } from "@/lib/format";
 import type { Task } from "@shared/schema";
 
 const taskFormSchema = z.object({
@@ -193,32 +196,23 @@ export default function TasksPage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <div className="space-y-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-20" />
-          ))}
-        </div>
-      </div>
-    );
+    return <PageSkeleton layout="list" count={5} itemHeight="h-20" />;
   }
 
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-tasks-title">Tasks & Assignments</h1>
-          <p className="text-muted-foreground mt-1">{filteredTasks.length} tasks shown</p>
-        </div>
-        <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingTask(undefined); }}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-new-task">
-              <Plus className="w-4 h-4" />
-              New Task
-            </Button>
-          </DialogTrigger>
+      <PageHeader
+        title="Tasks & Assignments"
+        subtitle={`${filteredTasks.length} tasks shown`}
+        data-testid="text-tasks-title"
+        action={
+          <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingTask(undefined); }}>
+            <DialogTrigger asChild>
+              <Button className="gap-2" data-testid="button-new-task">
+                <Plus className="w-4 h-4" />
+                New Task
+              </Button>
+            </DialogTrigger>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>{editingTask ? "Edit Task" : "Create New Task"}</DialogTitle>
@@ -226,7 +220,8 @@ export default function TasksPage() {
             <TaskForm onClose={() => { setDialogOpen(false); setEditingTask(undefined); }} editTask={editingTask} />
           </DialogContent>
         </Dialog>
-      </div>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <Select value={filterStatus} onValueChange={setFilterStatus}>
@@ -299,14 +294,12 @@ export default function TasksPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 mt-2">
-                      <Badge variant={task.priority === "high" ? "destructive" : task.priority === "medium" ? "secondary" : "outline"}>
-                        {task.priority}
-                      </Badge>
+                      <PriorityBadge priority={task.priority} />
                       {task.subject && <Badge variant="outline">{task.subject}</Badge>}
                       {task.dueDate && (
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <CalendarIcon className="w-3 h-3" />
-                          {new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {formatShortDate(task.dueDate)}
                         </span>
                       )}
                       {task.estimatedMinutes && (

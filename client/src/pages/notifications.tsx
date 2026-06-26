@@ -2,9 +2,12 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Bell, Check, CheckCheck, Info, AlertTriangle, Calendar } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
+import { PageSkeleton } from "@/components/loading-skeleton";
+import { formatDateWithTime } from "@/lib/format";
 import type { Notification } from "@shared/schema";
 
 const typeIcons: Record<string, typeof Info> = {
@@ -39,28 +42,16 @@ export default function NotificationsPage() {
   const unreadCount = notifications?.filter((n) => !n.read).length || 0;
 
   if (isLoading) {
-    return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-20" />
-          ))}
-        </div>
-      </div>
-    );
+    return <PageSkeleton layout="list" count={4} itemHeight="h-20" />;
   }
 
   return (
     <div className="p-6 space-y-6 max-w-4xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-notifications-title">Notifications</h1>
-          <p className="text-muted-foreground mt-1">
-            {unreadCount > 0 ? `${unreadCount} unread notification${unreadCount !== 1 ? "s" : ""}` : "All caught up!"}
-          </p>
-        </div>
-        {unreadCount > 0 && (
+      <PageHeader
+        title="Notifications"
+        subtitle={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount !== 1 ? "s" : ""}` : "All caught up!"}
+        data-testid="text-notifications-title"
+        action={unreadCount > 0 ? (
           <Button
             variant="outline"
             onClick={() => markAllReadMutation.mutate()}
@@ -70,21 +61,15 @@ export default function NotificationsPage() {
             <CheckCheck className="w-4 h-4" />
             Mark All Read
           </Button>
-        )}
-      </div>
+        ) : undefined}
+      />
 
       {(!notifications || notifications.length === 0) ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-              <Bell className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="text-lg font-semibold mb-2">No notifications</h3>
-            <p className="text-muted-foreground text-sm text-center max-w-sm">
-              You're all caught up! Notifications about tasks, deadlines, and study tips will appear here.
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={Bell}
+          title="No notifications"
+          description="You're all caught up! Notifications about tasks, deadlines, and study tips will appear here."
+        />
       ) : (
         <div className="space-y-2">
           {notifications.map((notif) => {
@@ -107,7 +92,7 @@ export default function NotificationsPage() {
                         <h3 className="text-sm font-medium">{notif.title}</h3>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <span className="text-xs text-muted-foreground">
-                            {new Date(notif.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                            {formatDateWithTime(notif.createdAt)}
                           </span>
                           {!notif.read && (
                             <Button
