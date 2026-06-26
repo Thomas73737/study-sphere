@@ -52,6 +52,9 @@ export default function AIStudyPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/recommendations"] });
     },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to dismiss recommendation", variant: "destructive" });
+    },
   });
 
   const activeRecs = recommendations?.filter((r) => !r.dismissed) || [];

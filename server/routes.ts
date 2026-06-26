@@ -108,6 +108,7 @@ export async function registerRoutes(
       const userTasks = await storage.getTasks(userId);
       res.json(userTasks);
     } catch (error) {
+      console.error("Error fetching tasks:", error);
       res.status(500).json({ message: "Failed to fetch tasks" });
     }
   });
@@ -132,6 +133,7 @@ export async function registerRoutes(
       });
       res.status(201).json(task);
     } catch (error) {
+      console.error("Error creating task:", error);
       res.status(500).json({ message: "Failed to create task" });
     }
   });
@@ -158,6 +160,7 @@ export async function registerRoutes(
       const task = await storage.updateTask(id, updateData);
       res.json(task);
     } catch (error) {
+      console.error("Error updating task:", error);
       res.status(500).json({ message: "Failed to update task" });
     }
   });
@@ -175,6 +178,7 @@ export async function registerRoutes(
       await storage.deleteTask(id);
       res.status(204).send();
     } catch (error) {
+      console.error("Error deleting task:", error);
       res.status(500).json({ message: "Failed to delete task" });
     }
   });
@@ -185,6 +189,7 @@ export async function registerRoutes(
       const sessions = await storage.getPomodoroSessions(userId);
       res.json(sessions);
     } catch (error) {
+      console.error("Error fetching pomodoro sessions:", error);
       res.status(500).json({ message: "Failed to fetch sessions" });
     }
   });
@@ -205,6 +210,7 @@ export async function registerRoutes(
       const session = await storage.createPomodoroSession({ ...parsed.data, userId });
       res.status(201).json(session);
     } catch (error) {
+      console.error("Error creating pomodoro session:", error);
       res.status(500).json({ message: "Failed to create session" });
     }
   });
@@ -215,6 +221,7 @@ export async function registerRoutes(
       const recs = await storage.getRecommendations(userId);
       res.json(recs);
     } catch (error) {
+      console.error("Error fetching recommendations:", error);
       res.status(500).json({ message: "Failed to fetch recommendations" });
     }
   });
@@ -258,13 +265,27 @@ Respond ONLY with the JSON array, no markdown.`;
         max_completion_tokens: 1024,
       });
 
-      const content = response.choices[0]?.message?.content || "[]";
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        console.error("AI returned empty content for recommendations");
+        return res.status(502).json({ message: "AI service returned an empty response" });
+      }
       let recommendations: any[];
       try {
         recommendations = JSON.parse(content);
-      } catch {
+      } catch (parseError) {
         const match = content.match(/\[[\s\S]*\]/);
-        recommendations = match ? JSON.parse(match[0]) : [];
+        if (match) {
+          try {
+            recommendations = JSON.parse(match[0]);
+          } catch (innerParseError) {
+            console.error("Failed to parse AI recommendation JSON (extracted):", innerParseError, "Content:", content);
+            return res.status(502).json({ message: "AI returned malformed recommendations" });
+          }
+        } else {
+          console.error("Failed to parse AI recommendation JSON:", parseError, "Content:", content);
+          return res.status(502).json({ message: "AI returned malformed recommendations" });
+        }
       }
 
       const created = [];
@@ -301,6 +322,7 @@ Respond ONLY with the JSON array, no markdown.`;
       await storage.dismissRecommendation(id);
       res.json({ success: true });
     } catch (error) {
+      console.error("Error dismissing recommendation:", error);
       res.status(500).json({ message: "Failed to dismiss" });
     }
   });
@@ -311,6 +333,7 @@ Respond ONLY with the JSON array, no markdown.`;
       const files = await storage.getFiles(userId);
       res.json(files);
     } catch (error) {
+      console.error("Error fetching files:", error);
       res.status(500).json({ message: "Failed to fetch files" });
     }
   });
@@ -343,6 +366,7 @@ Respond ONLY with the JSON array, no markdown.`;
       if (error.message === "File type not allowed") {
         return res.status(400).json({ message: "File type not allowed" });
       }
+      console.error("Error uploading file:", error);
       res.status(500).json({ message: "Failed to upload file" });
     }
   });
@@ -363,6 +387,7 @@ Respond ONLY with the JSON array, no markdown.`;
       res.setHeader("Content-Type", file.mimeType);
       res.sendFile(filePath);
     } catch (error) {
+      console.error("Error downloading file:", error);
       res.status(500).json({ message: "Failed to download file" });
     }
   });
@@ -382,6 +407,7 @@ Respond ONLY with the JSON array, no markdown.`;
       await storage.deleteFile(id);
       res.status(204).send();
     } catch (error) {
+      console.error("Error deleting file:", error);
       res.status(500).json({ message: "Failed to delete file" });
     }
   });
@@ -392,6 +418,7 @@ Respond ONLY with the JSON array, no markdown.`;
       const notifs = await storage.getNotifications(userId);
       res.json(notifs);
     } catch (error) {
+      console.error("Error fetching notifications:", error);
       res.status(500).json({ message: "Failed to fetch notifications" });
     }
   });
@@ -409,6 +436,7 @@ Respond ONLY with the JSON array, no markdown.`;
       await storage.markNotificationRead(id);
       res.json({ success: true });
     } catch (error) {
+      console.error("Error marking notification as read:", error);
       res.status(500).json({ message: "Failed to mark as read" });
     }
   });
@@ -419,6 +447,7 @@ Respond ONLY with the JSON array, no markdown.`;
       await storage.markAllNotificationsRead(userId);
       res.json({ success: true });
     } catch (error) {
+      console.error("Error marking all notifications as read:", error);
       res.status(500).json({ message: "Failed to mark all as read" });
     }
   });
@@ -451,6 +480,7 @@ Respond ONLY with the JSON array, no markdown.`;
         userActivity,
       });
     } catch (error) {
+      console.error("Error fetching admin stats:", error);
       res.status(500).json({ message: "Failed to fetch admin stats" });
     }
   });
@@ -471,6 +501,7 @@ Respond ONLY with the JSON array, no markdown.`;
 
       res.json(enriched);
     } catch (error) {
+      console.error("Error fetching users:", error);
       res.status(500).json({ message: "Failed to fetch users" });
     }
   });
@@ -498,6 +529,7 @@ Respond ONLY with the JSON array, no markdown.`;
 
       res.json(profile);
     } catch (error) {
+      console.error("Error updating user role:", error);
       res.status(500).json({ message: "Failed to update role" });
     }
   });

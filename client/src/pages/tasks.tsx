@@ -168,6 +168,9 @@ export default function TasksPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       toast({ title: "Task deleted" });
     },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete task", variant: "destructive" });
+    },
   });
 
   const toggleMutation = useMutation({
@@ -177,6 +180,9 @@ export default function TasksPage() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update task status", variant: "destructive" });
     },
   });
 

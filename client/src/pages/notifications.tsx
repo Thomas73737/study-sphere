@@ -26,6 +26,9 @@ export default function NotificationsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
     },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to mark notification as read", variant: "destructive" });
+    },
   });
 
   const markAllReadMutation = useMutation({
@@ -33,6 +36,9 @@ export default function NotificationsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       toast({ title: "All notifications marked as read" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to mark all as read", variant: "destructive" });
     },
   });
 
