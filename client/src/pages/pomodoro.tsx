@@ -47,6 +47,9 @@ export default function PomodoroPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/pomodoro"] });
     },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save study session", variant: "destructive" });
+    },
   });
 
   const tick = useCallback(() => {

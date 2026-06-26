@@ -37,7 +37,10 @@ export default function FilesPage() {
         body: formData,
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Upload failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || "Upload failed");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -45,8 +48,8 @@ export default function FilesPage() {
       toast({ title: "File uploaded successfully" });
       setUploading(false);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to upload file", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
       setUploading(false);
     },
   });
@@ -54,11 +57,17 @@ export default function FilesPage() {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const res = await fetch(`/api/files/${id}`, { method: "DELETE", credentials: "include" });
-      if (!res.ok) throw new Error("Delete failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || "Delete failed");
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/files"] });
       toast({ title: "File deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
